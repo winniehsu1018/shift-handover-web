@@ -427,7 +427,7 @@ main.onclick = e => {
 };
 async function start() {
   {
-    if (!config.liffId || !config.apiUrl) {
+    if (!config.liffId) {
       main.innerHTML = '<h1>電子交接班 TEST</h1><p>LINE 登入驗收尚未啟用。</p>';
       return;
     }
@@ -439,6 +439,18 @@ async function start() {
       document.head.append(script);
     });
     await liff.init({ liffId: config.liffId });
+    if (!config.apiUrl) {
+      main.innerHTML = '<h1>電子交接班 TEST</h1><p>資料服務尚未開放。</p>';
+      if (!liff.isLoggedIn()) addAction(main, '登入 LINE', () => liff.login());
+      else {
+        const status = document.createElement('p');
+        status.textContent = liff.getIDToken()
+          ? 'LINE 登入已完成，等候伺服器驗證與權限確認。'
+          : 'LINE 登入未提供 ID Token，請確認 LIFF 的 openid 權限。';
+        main.append(status);
+      }
+      return;
+    }
     if (!liff.isLoggedIn()) { liff.login(); return; }
     token = liff.getIDToken();
     if (!token) throw new Error('無法取得 LINE 登入憑證');
