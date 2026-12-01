@@ -444,9 +444,34 @@ async function start() {
       if (!liff.isLoggedIn()) addAction(main, '登入 LINE', () => liff.login());
       else {
         const status = document.createElement('p');
-        status.textContent = liff.getIDToken()
-          ? 'LINE 登入已完成，等候伺服器驗證與權限確認。'
+        const hasIdToken = Boolean(liff.getIDToken());
+        const claims = hasIdToken ? liff.getDecodedIDToken() : null;
+        const matches = claims?.aud === config.liffId.split('-')[0];
+        status.textContent = hasIdToken
+          ? matches ? 'LINE 登入已完成，ID Token 的 Channel ID 比對通過（尚待伺服器驗證）。'
+            : 'LINE 登入已完成，但 ID Token 的 Channel ID 比對未通過。'
           : 'LINE 登入未提供 ID Token，請確認 LIFF 的 openid 權限。';
+        main.append(status);
+      }
+      if (config.probeUrl) {
+        const status = document.createElement('p');
+        status.setAttribute('role', 'status');
+        addAction(main, '測試 GAS 連線', async () => {
+          status.textContent = '測試中…';
+          try {
+            const res = await fetch(config.probeUrl, {
+              method: 'POST', credentials: 'omit', redirect: 'follow',
+              headers: { 'Content-Type': 'text/plain;charset=UTF-8' },
+              body: 'shift-handover-cors-v1'
+            });
+            const json = await res.json();
+            if (!res.ok || json.ok !== true || json.probe !== 'shift-handover-cors-v1') throw new Error();
+            status.textContent = 'GAS POST 與 JSON 讀取通過；重新導向：' + (res.redirected ? '有' : '無') +
+              '；環境：' + (liff.isInClient() ? 'LINE 內建瀏覽器' : '外部瀏覽器') + '。';
+          } catch {
+            status.textContent = 'GAS 連線或 JSON 讀取未通過。';
+          }
+        });
         main.append(status);
       }
       return;
